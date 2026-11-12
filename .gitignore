@@ -13,3 +13,15 @@
 .externalNativeBuild
 .cxx
 local.properties
+.codebuddy/plans/aicamera-usb-person-attribute_ed3496f2.md
+.idea/.gitignore
+.idea/.name
+.idea/compiler.xml
+.idea/deploymentTargetSelector.xml
+.idea/gradle.xml
+.idea/kotlinc.xml
+.idea/migrations.xml
+.idea/misc.xml
+.idea/runConfigurations.xml
+.idea/vcs.xml
+.idea/inspectionProfiles/Project_Default.xml
