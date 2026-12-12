@@ -1,3 +1,20 @@
 <resources>
     <string name="app_name">MainActivity</string>
+
+    <string name="avatar_channel_name">AI 数字人常驻服务</string>
+    <string name="avatar_channel_desc">悬浮数字人与开机自启服务的常驻通知</string>
+    <string name="avatar_notification_title">AI 数字人助手</string>
+    <string name="avatar_notification_running">识别服务运行中，点击返回主页面</string>
+    <string name="avatar_notification_overlay_required">尚未开启悬浮窗权限，点击前往授权</string>
+
+    <string name="overlay_guide_action">开启悬浮窗</string>
+    <string name="overlay_guide_hint">授权后桌面将显示 AI 数字人</string>
+
+    <string name="overlay_status_standby">待机 · 未开始识别</string>
+    <string name="overlay_status_running">识别中 · 人脸 %1$d · %2$d FPS</string>
+    <string name="overlay_status_no_model">模型缺失 · 识别不可用</string>
+    <string name="overlay_status_backend">%1$s · %2$d FPS</string>
+    <string name="overlay_avatar_desc">AI 数字人悬浮窗，点击打开主页面</string>
+
+    <string name="close_page">✕ 关闭</string>
 </resources>

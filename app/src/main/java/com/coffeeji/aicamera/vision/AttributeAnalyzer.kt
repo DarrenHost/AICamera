@@ -10,13 +10,12 @@ import org.tensorflow.lite.Interpreter
 import org.tensorflow.lite.support.tensorbuffer.TensorBuffer
 
 /**
- * 基于多个轻量 TFLite 模型的人脸属性分析器：性别、年龄、表情、口罩。
+ * 基于多个轻量 TFLite 模型的人脸属性分析器：性别、年龄、表情。
  *
  * 默认规格对应已验证的开源模型（见 app/src/main/assets/README.md）：
  *  - gender.tflite / age.tflite / emotion_ferplus.tflite 来自 EdgeFaceAnalyzer，
  *    输入均为 224x224、RGB、float 原始像素值(0..255，不归一化、不均值减除)。
  *  - gender 输出为单个 sigmoid(>0.5=女)；age 6 类、expression 8 类 softmax。
- *  - mask_detector.tflite 为口罩二分类(输入 224x224，归一化[0,1])，输出 1(sigmoid)或 2(softmax) 均可。
  *
  * 若替换成其他模型，只需修改下方 ModelSpec 的 inputW/H、channels、bgr、mean、scale、raw、labels 即可。
  */
@@ -61,23 +60,7 @@ class AttributeAnalyzer(private val context: Context) {
         map = { out -> val i = out.argmax(); labels[i] to out[i] }
     )
 
-    private val maskSpec = ModelSpec(
-        assetName = "mask_detector.tflite",
-        inputW = 224, inputH = 224, channels = 3, bgr = false,
-        mean = null, scale = 1.0f / 255.0f, raw = false,
-        labels = listOf("WithMask", "WithoutMask"),
-        map = { out ->
-            if (out.size == 1) {
-                val p = out[0]
-                if (p >= 0.5f) "WithMask" to p else "WithoutMask" to (1f - p)
-            } else {
-                val i = out.argmax()
-                labels[i] to out[i]
-            }
-        }
-    )
-
-    private val specs = listOf(genderSpec, ageSpec, emotionSpec, maskSpec)
+    private val specs = listOf(genderSpec, ageSpec, emotionSpec)
     private val interpreters = HashMap<String, InterpreterBundle>()
     var backend: String = "CPU"
         private set
@@ -113,14 +96,12 @@ class AttributeAnalyzer(private val context: Context) {
         val gender = runSpec(genderSpec, faceBitmap)?.let { genderSpec.map(genderSpec, it) }
         val age = runSpec(ageSpec, faceBitmap)?.let { ageSpec.map(ageSpec, it) }
         val emotion = runSpec(emotionSpec, faceBitmap)?.let { emotionSpec.map(emotionSpec, it) }
-        val mask = runSpec(maskSpec, faceBitmap)?.let { maskSpec.map(maskSpec, it) }
-        val confValues = listOfNotNull(gender?.second, age?.second, emotion?.second, mask?.second)
+        val confValues = listOfNotNull(gender?.second, age?.second, emotion?.second)
         val confidence = if (confValues.isEmpty()) 0f else confValues.average().toFloat()
         return FaceAttribute(
             ageRange = age?.first ?: "N/A",
             gender = gender?.first ?: "N/A",
             emotion = emotion?.first ?: "N/A",
-            mask = mask?.first ?: "N/A",
             confidence = confidence
         )
     }

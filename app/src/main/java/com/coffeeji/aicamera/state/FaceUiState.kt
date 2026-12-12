@@ -8,7 +8,6 @@ data class FaceAttribute(
     val ageRange: String = "N/A",
     val gender: String = "N/A",
     val emotion: String = "N/A",
-    val mask: String = "N/A",
     val confidence: Float = 0f
 )
 

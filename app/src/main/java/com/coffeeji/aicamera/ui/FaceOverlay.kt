@@ -112,8 +112,7 @@ private fun drawFace(
     val label = buildString {
         if (attr != null) {
             append(sexIcon(attr.gender)).append(' ').append(attr.ageRange).append("  ")
-            append(attr.emotion).append("  ")
-            append(maskLabel(attr.mask))
+            append(attr.emotion)
         } else {
             append("detecting…")
         }
@@ -145,11 +144,4 @@ private fun sexIcon(gender: String): String = when (gender) {
     "Male" -> "♂"
     "Female" -> "♀"
     else -> "?"
-}
-
-/** 与 AttributeAnalyzer 的 maskSpec 输出保持一致 */
-private fun maskLabel(mask: String): String = when (mask) {
-    "WithMask" -> "✔Mask"
-    "WithoutMask" -> "✘NoMask"
-    else -> mask
 }

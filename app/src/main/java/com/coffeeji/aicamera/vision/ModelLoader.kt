@@ -31,6 +31,9 @@ object ModelLoader {
         return InterpreterBundle(Interpreter(model), "CPU")
     }
 
+    /** CPU 推理线程数：开发板常见 4~8 核，限制在 4 以内避免争抢相机/UI 线程 */
+    private val cpuThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+
     private fun tryCreate(
         model: MappedByteBuffer,
         name: String,
@@ -39,6 +42,8 @@ object ModelLoader {
         var delegate: Delegate? = null
         return try {
             val options = Interpreter.Options()
+            // CPU / NNAPI 回退时启用多线程；GPU delegate 下该值不生效但无害
+            options.setNumThreads(cpuThreads)
             if (delegateFactory != null) {
                 delegate = delegateFactory()
                 options.addDelegate(delegate)

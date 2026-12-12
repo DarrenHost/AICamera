@@ -1,6 +1,6 @@
 # 模型文件说明 (assets)
 
-本应用全部在端侧离线推理，需要将以下 5 个模型文件放入本目录（`app/src/main/assets/`）。
+本应用全部在端侧离线推理，需要将以下 4 个模型文件放入本目录（`app/src/main/assets/`）。
 缺少任一模型时，对应属性会显示为 `N/A`，应用不会崩溃；缺少 `face_landmarker.task` 时无法检测人脸（顶栏会提示「模型缺失」）。
 
 ## 必需文件与来源
@@ -11,7 +11,8 @@
 | `gender.tflite` | 性别 | 224×224×3, RGB, 原始像素(0..255) | 单值 sigmoid: >0.5=女 | [EdgeFaceAnalyzer](https://github.com/Reasonant/EdgeFaceAnalyzer) `gender.tflite` |
 | `age.tflite` | 年龄段 | 224×224×3, RGB, 原始像素(0..255) | 6 类 softmax | EdgeFaceAnalyzer `age_group.tflite` |
 | `emotion_ferplus.tflite` | 表情/情绪 | 224×224×3, RGB, 原始像素(0..255) | 8 类 softmax | EdgeFaceAnalyzer `expression.tflite` |
-| `mask_detector.tflite` | 口罩检测 | 224×224×3, 归一化[0,1] | 2 类(WithMask/WithoutMask) | [hiennguyen92](https://github.com/hiennguyen92/face_mask_detection_tflite) `model.tflite` |
+
+> 口罩识别已下线，本目录不再需要 `mask_detector.tflite`。
 
 > 注：独立的人脸检测模型 `face_detector.task` 已被官方下线，故改用 `face_landmarker.task`（输出关键点，由关键点外扩得到人脸框）。
 

@@ -13,7 +13,7 @@ enum class LoadPhase(val label: String) {
 /**
  * 启动加载状态。
  * @param progress 总进度 0..1（各阶段按权重分配区间）
- * @param detail   当前阶段的具体说明，例如 "2 / 4 个模型"
+ * @param detail   当前阶段的具体说明，例如 "2 / 3 个模型"
  * @param error    非致命错误信息；有值时弹窗允许手动关闭
  */
 data class LoadingState(

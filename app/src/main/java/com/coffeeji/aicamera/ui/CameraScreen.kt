@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -23,11 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coffeeji.aicamera.CameraViewModel
-import com.coffeeji.aicamera.camera.CameraFrameGrabber
+import com.coffeeji.aicamera.R
+import com.coffeeji.aicamera.pipeline.CameraStage
 import com.coffeeji.aicamera.state.DetectedFace
 import com.coffeeji.aicamera.state.PipelineStats
 import kotlinx.coroutines.flow.StateFlow
@@ -41,10 +44,14 @@ private val GLASS = Color(0xFF111827).copy(alpha = 0.55f)
 fun CameraScreen(
     viewModel: CameraViewModel,
     hasPermission: Boolean,
-    onRequestPermission: () -> Unit
+    onRequestPermission: () -> Unit,
+    overlayGranted: Boolean,
+    onRequestOverlayPermission: () -> Unit,
+    onClose: () -> Unit
 ) {
     val loading by viewModel.loading.collectAsState()
     val recognitionLog by viewModel.recognitionLog.collectAsState()
+    val cameraState by viewModel.cameraState.collectAsState()
 
     LaunchedEffect(hasPermission) {
         viewModel.onPermissionChanged(hasPermission)
@@ -54,11 +61,35 @@ fun CameraScreen(
         if (!hasPermission) {
             PermissionGate(onRequestPermission)
         } else {
-            CameraFrameGrabber(
-                modifier = Modifier.fillMaxSize(),
-                onFrame = viewModel::submitFrame,
-                onCameraBound = { ok, message -> viewModel.onCameraBound(ok, message) }
-            )
+            // 摄像头由前台服务独占，页面只绘制服务推送的帧；
+            // 服务侧绑定失败时给出重试入口，避免两个 CameraX 绑定互相抢占相机。
+            if (cameraState.stage == CameraStage.FAILED) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(GLASS)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "摄像头未连接",
+                            color = NEON,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(cameraState.message.take(160), color = SUB, fontSize = 12.sp)
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = viewModel::retryCamera,
+                            colors = ButtonDefaults.buttonColors(containerColor = NEON)
+                        ) {
+                            Text("重试连接", color = Color.Black, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
             FaceOverlayCanvas(
                 frameFlow = viewModel.frame,
                 detectionsFlow = viewModel.detections,
@@ -81,9 +112,75 @@ fun CameraScreen(
             )
         }
 
+        // 右上角操作区：关闭页面 + 悬浮窗授权引导，与左上角识别日志分列两侧。
+        // 挂在顶层 Box，不依赖摄像头权限，未授权或未加载完成时也能关闭页面。
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 12.dp, top = 76.dp)
+                .widthIn(max = 150.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onClose,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GLASS,
+                    contentColor = NEON
+                )
+            ) {
+                Text(
+                    stringResource(R.string.close_page),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (!overlayGranted) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(GLASS)
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "悬浮窗未开启",
+                        color = NEON,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(R.string.overlay_guide_hint),
+                        color = SUB,
+                        fontSize = 10.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onRequestOverlayPermission,
+                        colors = ButtonDefaults.buttonColors(containerColor = NEON)
+                    ) {
+                        Text(
+                            stringResource(R.string.overlay_guide_action),
+                            color = Color.Black,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
         // 加载弹窗仅在已授权时显示，避免遮挡权限申请按钮
         if (hasPermission && loading.visible) {
-            LoadingDialog(state = loading, onDismiss = viewModel::dismissLoading)
+            LoadingDialog(
+                state = loading,
+                onDismiss = viewModel::dismissLoading,
+                onClose = onClose
+            )
         }
     }
 }
@@ -122,7 +219,6 @@ private fun BottomPanel(
     val detections by detectionsFlow.collectAsState()
     val males = detections.count { it.attribute?.gender == "Male" }
     val females = detections.count { it.attribute?.gender == "Female" }
-    val masked = detections.count { it.attribute?.mask == "WithMask" }
 
     Box(
         modifier = modifier.fillMaxWidth().padding(12.dp)
@@ -135,7 +231,6 @@ private fun BottomPanel(
                 Stat("人数", detections.size.toString())
                 Stat("♂", males.toString())
                 Stat("♀", females.toString())
-                Stat("✔口罩", masked.toString())
             }
         }
     }

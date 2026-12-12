@@ -46,30 +46,21 @@ object AttributeI18n {
         else -> UNKNOWN_ZH
     }
 
-    fun maskZh(value: String): String = when (value) {
-        "WithMask" -> "已戴口罩"
-        "WithoutMask" -> "未戴口罩"
-        else -> UNKNOWN_ZH
-    }
-
-    /** 中文一行：男 · 青年 · 开心 · 未戴口罩 */
+    /** 中文一行：男 · 青年 · 开心 */
     fun describeZh(attr: FaceAttribute): String = listOf(
         genderZh(attr.gender),
         ageZh(attr.ageRange),
-        emotionZh(attr.emotion),
-        maskZh(attr.mask)
+        emotionZh(attr.emotion)
     ).joinToString(" · ")
 
     /** 英文一行：模型原始标签，便于与中文对照 */
     fun describeEn(attr: FaceAttribute): String = listOf(
         attr.gender,
         attr.ageRange,
-        attr.emotion,
-        attr.mask
+        attr.emotion
     ).joinToString(" · ")
 
     /** 是否具备有效识别内容（全为 N/A 时不入日志） */
     fun hasResult(attr: FaceAttribute): Boolean =
-        attr.gender != "N/A" || attr.ageRange != "N/A" ||
-            attr.emotion != "N/A" || attr.mask != "N/A"
+        attr.gender != "N/A" || attr.ageRange != "N/A" || attr.emotion != "N/A"
 }

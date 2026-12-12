@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,11 @@ private val STEPS = listOf(
 
 /** 启动加载弹窗：展示总进度条、分步状态与当前说明，完成后由 ViewModel 自动关闭 */
 @Composable
-fun LoadingDialog(state: LoadingState, onDismiss: () -> Unit) {
+fun LoadingDialog(
+    state: LoadingState,
+    onDismiss: () -> Unit,
+    onClose: () -> Unit = {}
+) {
     val hasError = state.error != null
     Dialog(
         onDismissRequest = { if (hasError) onDismiss() },
@@ -60,13 +65,22 @@ fun LoadingDialog(state: LoadingState, onDismiss: () -> Unit) {
                 .background(Color(0xFF111827))
                 .padding(24.dp)
         ) {
-            Text(
-                "AI CAMERA",
-                color = Neon,
-                fontSize = 12.sp,
-                letterSpacing = 2.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "AI CAMERA",
+                    color = Neon,
+                    fontSize = 12.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onClose) {
+                    Text("关闭页面", color = Sub, fontSize = 11.sp)
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 if (hasError) "启动未完成" else "正在启动",

@@ -11,10 +11,7 @@ $models = @(
     # EdgeFaceAnalyzer: 性别 / 年龄 / 表情（输入均为 224x224 RGB 原始像素）
     @{ name = "gender.tflite";     url = "https://raw.githubusercontent.com/Reasonant/EdgeFaceAnalyzer/main/app/src/main/assets/gender.tflite" },
     @{ name = "age.tflite";        url = "https://raw.githubusercontent.com/Reasonant/EdgeFaceAnalyzer/main/app/src/main/assets/age_group.tflite" },
-    @{ name = "emotion_ferplus.tflite"; url = "https://raw.githubusercontent.com/Reasonant/EdgeFaceAnalyzer/main/app/src/main/assets/expression.tflite" },
-
-    # 口罩检测（二分类，输入 224x224）
-    @{ name = "mask_detector.tflite"; url = "https://raw.githubusercontent.com/hiennguyen92/face_mask_detection_tflite/master/assets/model.tflite" }
+    @{ name = "emotion_ferplus.tflite"; url = "https://raw.githubusercontent.com/Reasonant/EdgeFaceAnalyzer/main/app/src/main/assets/expression.tflite" }
 )
 
 foreach ($m in $models) {
@@ -30,4 +27,4 @@ foreach ($m in $models) {
     }
 }
 
-Write-Host "`n完成。请将本目录下这 5 个文件随 APK 打包（已在 build.gradle 中默认打包 assets）。"
+Write-Host "`n完成。请将本目录下这 4 个文件随 APK 打包（已在 build.gradle 中默认打包 assets）。"
