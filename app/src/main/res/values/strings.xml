@@ -16,5 +16,10 @@
     <string name="overlay_status_backend">%1$s · %2$d FPS</string>
     <string name="overlay_avatar_desc">AI 数字人悬浮窗，点击打开主页面</string>
 
+    <!-- 人工智能生成合成内容标识：浮窗角标、云渲染层与首页同时展示 -->
+    <string name="ai_generated_label">AI 数字人</string>
+
+    <string name="open_virtualman_debug">数字人调试</string>
+
     <string name="close_page">✕ 关闭</string>
 </resources>

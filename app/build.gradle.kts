@@ -41,6 +41,18 @@ android {
         // .task (MediaPipe) 与 .tflite 必须保持未压缩，才能从 assets 直接内存映射/读取
         noCompress += listOf("tflite", "task")
     }
+    packagingOptions {
+        resources {
+            // 腾讯云数智人与 TRTC AAR 自带的 META-INF 文件会与 Kotlin/Compose 依赖冲突
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/NOTICE",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE.txt"
+            )
+        }
+    }
 }
 
 dependencies {
@@ -74,6 +86,13 @@ dependencies {
     implementation(libs.litert.gpu.api)
     // 提供 FileUtil / TensorBuffer，并传递依赖 litert
     implementation(libs.litert.support)
+
+    // 腾讯云数智人（云渲染）：AAR 随官方 Demo 分发，配套定制化 TRTC
+    implementation(files("libs/virtualman-stream-sdk-release-2.3.5.aar"))
+    implementation(files("libs/LiteAVSDK_TRTC_13.4.0.20475.aar"))
+    implementation("com.google.code.gson:gson:2.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.10.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

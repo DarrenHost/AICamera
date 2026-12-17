@@ -18,6 +18,7 @@ import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import com.coffeeji.aicamera.MainActivity
 import com.coffeeji.aicamera.R
+import com.coffeeji.aicamera.avatar.VirtualmanRenderBus
 import com.coffeeji.aicamera.pipeline.RecognitionEngine
 import com.coffeeji.aicamera.state.RecognitionStatusBus
 import com.coffeeji.aicamera.vision.VisionEngine
@@ -38,7 +39,7 @@ class FloatingAvatarService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var windowManager: WindowManager
-    private var avatarView: FloatingAvatarView? = null
+    private var overlay: AvatarOverlayContainer? = null
     private var overlayGranted = false
 
     override fun onCreate() {
@@ -56,16 +57,22 @@ class FloatingAvatarService : Service() {
 
         scope.launch {
             RecognitionStatusBus.status.collect { status ->
-                avatarView?.updateStatus(status)
+                overlay?.updateStatus(status)
             }
         }
         scope.launch {
             VisionEngine.state.collect { state ->
-                avatarView?.updateInitState(state)
+                overlay?.updateInitState(state)
                 // 模型加载完成即启动摄像头识别；页面未打开也会开始，Activity 只观察结果
                 if (state.done && state.error == null) {
                     RecognitionEngine.start(this@FloatingAvatarService)
                 }
+            }
+        }
+        // 数智人由 Activity 建流/释放；服务只根据总线切换浮窗渲染层
+        scope.launch {
+            VirtualmanRenderBus.state.collect { state ->
+                overlay?.applyVirtualmanState(state)
             }
         }
     }
@@ -125,32 +132,35 @@ class FloatingAvatarService : Service() {
             return
         }
 
-        if (avatarView == null) {
+        if (overlay == null) {
             try {
-                val view = FloatingAvatarView(this).apply {
+                val container = AvatarOverlayContainer(this).apply {
                     updateStatus(RecognitionStatusBus.status.value)
                     // 浮窗可能在初始化完成之后才挂载，主动同步一次当前进度/完成态
                     updateInitState(VisionEngine.state.value)
                     setOnAvatarClickListener { openMainPage() }
+                    // 服务重建时若数智人仍在建流，直接恢复云渲染层
+                    applyVirtualmanState(VirtualmanRenderBus.state.value)
                 }
-                val (x, y) = FloatingAvatarView.savedPosition(this@FloatingAvatarService)
+                val (x, y) = AvatarOverlayContainer.savedPosition(this@FloatingAvatarService)
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT
                 ).apply {
                     gravity = Gravity.TOP or Gravity.START
                     this.x = x
                     this.y = y
                 }
-                windowManager.addView(view, params)
-                avatarView = view
+                windowManager.addView(container, params)
+                overlay = container
                 Log.i(TAG, "Overlay attached at ($x, $y)")
             } catch (e: Exception) {
-                avatarView?.detach()
-                avatarView = null
+                overlay?.detach()
+                overlay = null
                 Log.e(TAG, "addView failed: ${e.message}")
             }
         }
@@ -158,8 +168,8 @@ class FloatingAvatarService : Service() {
     }
 
     private fun removeOverlay() {
-        val view = avatarView ?: return
-        avatarView = null
+        val view = overlay ?: return
+        overlay = null
         view.detach()
         try {
             windowManager.removeView(view)

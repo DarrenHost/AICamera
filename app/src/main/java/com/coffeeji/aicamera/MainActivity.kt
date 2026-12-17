@@ -17,6 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.coffeeji.aicamera.avatar.VirtualmanConfig
+import com.coffeeji.aicamera.avatar.VirtualmanDebugActivity
+import com.coffeeji.aicamera.avatar.VirtualmanRenderer
 import com.coffeeji.aicamera.overlay.FloatingAvatarService
 import com.coffeeji.aicamera.ui.CameraScreen
 import com.coffeeji.aicamera.ui.theme.MainActivityTheme
@@ -58,7 +61,8 @@ class MainActivity : ComponentActivity() {
                     onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                     overlayGranted = overlayGranted.value,
                     onRequestOverlayPermission = ::openOverlaySettings,
-                    onClose = ::closePage
+                    onClose = ::closePage,
+                    onOpenVirtualmanDebug = ::openVirtualmanDebug
                 )
             }
         }
@@ -69,6 +73,16 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         // 从系统悬浮窗设置页返回后重新校验，授权成功即可立即显示浮窗
         FloatingAvatarService.ensureRunning(this)
+        // 悬浮窗是云渲染的宿主：授权后才建流；已建流时 start 内部幂等跳过
+        if (overlayGranted.value) {
+            VirtualmanRenderer.start(this, VirtualmanConfig.load(this))
+        }
+    }
+
+    override fun onDestroy() {
+        // 官方约定：Activity 销毁前释放 TRTC/WebSocket，浮窗自动回退自绘机器人
+        VirtualmanRenderer.close()
+        super.onDestroy()
     }
 
     private fun refreshPermissions() {
@@ -92,11 +106,17 @@ class MainActivity : ComponentActivity() {
 
     /**
      * 只结束当前页面，不退出应用：
+     * 先释放数智人流（TRTC/WebSocket），浮窗回退为自绘机器人；
      * 不调用 finishAffinity / finishAndRemoveTask / System.exit / killProcess，
-     * 前台服务 FloatingAvatarService 继续常驻，悬浮数字人浮窗与已加载模型均保留，
-     * 之后点击浮窗或通知即可重新打开本页面。
+     * 前台服务 FloatingAvatarService、已加载模型与摄像头识别继续运行，
+     * 之后点击浮窗或通知即可重新打开本页面并重新建流。
      */
+    private fun openVirtualmanDebug() {
+        startActivity(Intent(this, VirtualmanDebugActivity::class.java))
+    }
+
     private fun closePage() {
+        VirtualmanRenderer.close()
         finish()
     }
 

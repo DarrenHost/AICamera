@@ -25,3 +25,6 @@ local.properties
 .idea/runConfigurations.xml
 .idea/vcs.xml
 .idea/inspectionProfiles/Project_Default.xml
+
+# 腾讯云数智人本地调试凭据，切勿提交
+/app/src/main/assets/virtualman_config.json

@@ -47,7 +47,8 @@ fun CameraScreen(
     onRequestPermission: () -> Unit,
     overlayGranted: Boolean,
     onRequestOverlayPermission: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onOpenVirtualmanDebug: () -> Unit
 ) {
     val loading by viewModel.loading.collectAsState()
     val recognitionLog by viewModel.recognitionLog.collectAsState()
@@ -136,6 +137,25 @@ fun CameraScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
+            Button(
+                onClick = onOpenVirtualmanDebug,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GLASS,
+                    contentColor = NEON
+                )
+            ) {
+                Text(
+                    stringResource(R.string.open_virtualman_debug),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                stringResource(R.string.ai_generated_label),
+                color = SUB,
+                fontSize = 10.sp
+            )
 
             if (!overlayGranted) {
                 Column(

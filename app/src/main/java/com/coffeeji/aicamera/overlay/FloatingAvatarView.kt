@@ -11,10 +11,7 @@ import android.graphics.Typeface
 import android.os.Looper
 import android.text.TextPaint
 import android.text.TextUtils
-import android.util.Log
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import androidx.compose.ui.graphics.toArgb
@@ -31,17 +28,14 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 悬浮数字人：纯 Canvas 自绘的卡通机器人 + 呼吸/眨眼微动画 + 状态胶囊角标。
+ * 悬浮数字人回退层：纯 Canvas 自绘的卡通机器人 + 呼吸/眨眼微动画 + 状态胶囊角标。
  *
- * 由 [FloatingAvatarService] 通过 WindowManager 挂载，不依附任何 Activity，
- * 因此不使用 Compose（避免自行实现 LifecycleOwner / SavedStateRegistryOwner 桥接）。
+ * 由 [AvatarOverlayContainer] 承载；云渲染未连接或关闭后显示。
+ * 拖拽、点击与位置持久化已上移到容器，本类只负责绘制与状态展示。
  */
-@Suppress("ClickableViewAccessibility")
 class FloatingAvatarView(context: Context) : View(context) {
 
     private val density = resources.displayMetrics.density
-    private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     private val cyan = NeonCyan.toArgb()
     private val cyanSoft = NeonCyanSoft.toArgb()
@@ -141,22 +135,11 @@ class FloatingAvatarView(context: Context) : View(context) {
     private var phase = 0f
     private var currentStatus = OverlayStatus()
     private var initState = VisionInitState()
-    private var clickListener: (() -> Unit)? = null
-
-    private var initialX = 0
-    private var initialY = 0
-    private var initialTouchX = 0f
-    private var initialTouchY = 0f
-    private var dragging = false
-    private var maxX = 0
-    private var maxY = 0
 
     init {
         // BlurMaskFilter 在硬件加速下不生效，浮窗尺寸很小，改用软件层
         setLayerType(LAYER_TYPE_SOFTWARE, null)
-        isClickable = true
         contentDescription = context.getString(R.string.overlay_avatar_desc)
-        setOnTouchListener { _, event -> handleTouch(event) }
     }
 
     /** 状态变化才重绘；服务可从任意协程上下文调用 */
@@ -183,23 +166,11 @@ class FloatingAvatarView(context: Context) : View(context) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else post { block() }
     }
 
-    fun setOnAvatarClickListener(listener: () -> Unit) {
-        clickListener = listener
-    }
-
-    /** 服务销毁时调用，取消动画并释放引用 */
+    /** 容器销毁时调用，取消动画并释放引用 */
     fun detach() {
         animator?.cancel()
         animator?.removeAllUpdateListeners()
         animator = null
-        clickListener = null
-        setOnTouchListener(null)
-    }
-
-    override fun performClick(): Boolean {
-        super.performClick()
-        clickListener?.invoke()
-        return true
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -333,7 +304,7 @@ class FloatingAvatarView(context: Context) : View(context) {
         val maxTextWidth = badgeW - 16f * density
         if (!initState.done || initState.error != null) {
             // 初始化中 / 初始化异常：阶段 + 百分比 + 详情 + 进度条
-            val title = "${initState.phase}  ${initState.percent}%"
+            val title = "${context.getString(R.string.ai_generated_label)} · ${initState.phase}  ${initState.percent}%"
             val detail = initState.error ?: initState.detail
             val first = TextUtils.ellipsize(title, titlePaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
             val second = TextUtils.ellipsize(detail, subtitlePaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
@@ -367,11 +338,12 @@ class FloatingAvatarView(context: Context) : View(context) {
 
     private fun statusText(): Pair<String, String> {
         val s = currentStatus
+        val ai = context.getString(R.string.ai_generated_label)
         return when {
-            !s.running -> context.getString(R.string.overlay_status_standby) to "Standby"
-            !s.modelReady -> context.getString(R.string.overlay_status_no_model) to "Model unavailable"
+            !s.running -> "$ai · ${context.getString(R.string.overlay_status_standby)}" to "Standby"
+            !s.modelReady -> "$ai · ${context.getString(R.string.overlay_status_no_model)}" to "Model unavailable"
             else -> {
-                val line1 = context.getString(R.string.overlay_status_running, s.faceCount, s.fps)
+                val line1 = "$ai · ${context.getString(R.string.overlay_status_running, s.faceCount, s.fps)}"
                 val line2 = when {
                     s.summaryZh.isNotBlank() -> s.summaryZh
                     s.summaryEn.isNotBlank() -> s.summaryEn
@@ -382,73 +354,7 @@ class FloatingAvatarView(context: Context) : View(context) {
         }
     }
 
-    private fun handleTouch(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                val params = layoutParams as? WindowManager.LayoutParams ?: return false
-                initialX = params.x
-                initialY = params.y
-                initialTouchX = event.rawX
-                initialTouchY = event.rawY
-                dragging = false
-                refreshBounds()
-                return true
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                val params = layoutParams as? WindowManager.LayoutParams ?: return true
-                val dx = (event.rawX - initialTouchX).toInt()
-                val dy = (event.rawY - initialTouchY).toInt()
-                if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) dragging = true
-                if (dragging) {
-                    params.x = (initialX + dx).coerceIn(0, maxX)
-                    params.y = (initialY + dy).coerceIn(0, maxY)
-                    try {
-                        windowManager.updateViewLayout(this, params)
-                    } catch (e: IllegalArgumentException) {
-                        Log.w(TAG, "updateViewLayout failed: ${e.message}")
-                    }
-                }
-                return true
-            }
-
-            MotionEvent.ACTION_UP -> {
-                if (dragging) {
-                    val params = layoutParams as? WindowManager.LayoutParams
-                    if (params != null) persistPosition(params.x, params.y)
-                } else {
-                    performClick()
-                }
-                dragging = false
-                return true
-            }
-
-            MotionEvent.ACTION_CANCEL -> {
-                dragging = false
-                return true
-            }
-
-            else -> return false
-        }
-    }
-
-    private fun refreshBounds() {
-        val (w, h) = size(context)
-        val bounds = windowManager.currentWindowMetrics.bounds
-        maxX = (bounds.width() - w).coerceAtLeast(0)
-        maxY = (bounds.height() - h).coerceAtLeast(0)
-    }
-
-    private fun persistPosition(x: Int, y: Int) {
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_X, x)
-            .putInt(KEY_Y, y)
-            .apply()
-    }
-
     companion object {
-        private const val TAG = "FloatingAvatarView"
         private const val PREF_NAME = "avatar_overlay"
         private const val KEY_X = "x"
         private const val KEY_Y = "y"
@@ -485,6 +391,15 @@ class FloatingAvatarView(context: Context) : View(context) {
             val maxX = (bounds.width() - w).coerceAtLeast(0)
             val maxY = (bounds.height() - h).coerceAtLeast(0)
             return x.coerceIn(0, maxX) to y.coerceIn(0, maxY)
+        }
+
+        /** 容器拖拽结束后回写停留位置 */
+        fun savePosition(context: Context, x: Int, y: Int) {
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_X, x)
+                .putInt(KEY_Y, y)
+                .apply()
         }
     }
 }

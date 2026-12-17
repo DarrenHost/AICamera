@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# 腾讯云数智人云渲染 SDK（与官方 Demo proguard-rules.pro 一致）
+-keep class com.tencent.virtualman.** { *; }
+-keep class com.tencent.trtc.** { *; }
+-dontwarn com.tencent.**
